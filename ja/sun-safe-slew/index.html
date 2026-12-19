@@ -11,10 +11,10 @@
 
 
 
-<title>禁止方向を避ける姿勢制御 - 仲野研究室（GDAC Lab）</title>
+<title>衛星姿勢制御デモ - 仲野研究室（GDAC Lab）</title>
 
 
-<meta name="description" content="名古屋工業大学 仲野研究室（GDAC Lab）による宇宙機の姿勢制御のアニメーションです。カメラを太陽に向けないという禁止方向の制約を守りながら宇宙機の向きを 95° 変える計算結果を，ブラウザ上で再生できます。">
+<meta name="description" content="名古屋工業大学 仲野研究室（GDAC Lab）による宇宙機の姿勢制御のアニメーションです。カメラを太陽に向けないという指向制約（指向禁止領域）を守りながら宇宙機の向きを 95° 変える計算結果を，ブラウザ上で再生できます。">
 
 
 
@@ -22,8 +22,8 @@
   <meta name="google-site-verification" content="9R2JrmzriaDdkLuCmC8LwMKuFrELVBbz8avjXg3pWUg" />
 <meta property="og:locale" content="ja_JP">
 <meta property="og:site_name" content="仲野研究室（GDAC Lab）">
-<meta property="og:title" content="禁止方向を避ける姿勢制御">
-  <meta property="og:description" content="名古屋工業大学 仲野研究室（GDAC Lab）による宇宙機の姿勢制御のアニメーションです。カメラを太陽に向けないという禁止方向の制約を守りながら宇宙機の向きを 95° 変える計算結果を，ブラウザ上で再生できます。">
+<meta property="og:title" content="衛星姿勢制御デモ">
+  <meta property="og:description" content="名古屋工業大学 仲野研究室（GDAC Lab）による宇宙機の姿勢制御のアニメーションです。カメラを太陽に向けないという指向制約（指向禁止領域）を守りながら宇宙機の向きを 95° 変える計算結果を，ブラウザ上で再生できます。">
 
 <meta property="og:type" content="website">
 
@@ -102,7 +102,7 @@
     }
   })();
 </script>
-<link rel="stylesheet" href="https://gdaclab.web.nitech.ac.jp/assets/css/main.css?v=1797678149">
+<link rel="stylesheet" href="https://gdaclab.web.nitech.ac.jp/assets/css/main.css?v=1797678615">
 
     
 <link rel="apple-touch-icon" sizes="180x180" href="https://gdaclab.web.nitech.ac.jp/images/apple-touch-icon-180x180.png">
@@ -262,12 +262,12 @@
 
 
   <div class="archive">
-    <h1 class="page__title">禁止方向を避ける姿勢制御</h1>
+    <h1 class="page__title">衛星姿勢制御デモ</h1>
     
-<p class="notice">次の観測対象にカメラを向けるため，宇宙機の向きを 95° 変える場面を考えます。ところが，向きを変える経路の途中に，ちょうど太陽があります。カメラは太陽の強い光で損傷するおそれがあるため，太陽のまわりには向けられません。このような方向を<strong>禁止方向</strong>と呼びます。最短経路で向きを変えると，この禁止方向を横切ってしまいます。下のアニメーションは，この問題に本研究室の姿勢制御を適用した計算結果です。</p>
+<p class="notice">次の観測対象にカメラを向けるため，宇宙機の向きを 95° 変える場面を考えます。ところが，向きを変える経路の途中に，ちょうど太陽があります。カメラは太陽の強い光で損傷するおそれがあるため，太陽のまわりには向けられません。このようにカメラを向けてはならない範囲を<strong>指向禁止領域</strong>（以下，禁止領域）と呼びます。最短経路で向きを変えると，この禁止領域を横切ってしまいます。下のアニメーションは，この問題に本研究室の姿勢制御を適用した計算結果です。</p>
 
 <figure class="slewdemo">
-  <iframe class="slewdemo__frame" src="https://gdaclab.web.nitech.ac.jp/assets/demos/sun-safe-slew/?lang=ja" loading="lazy" title="禁止方向を避けて向きを変える宇宙機のアニメーション"></iframe>
+  <iframe class="slewdemo__frame" src="https://gdaclab.web.nitech.ac.jp/assets/demos/sun-safe-slew/?lang=ja" loading="lazy" title="指向禁止領域を避けて姿勢を変更する宇宙機のアニメーション"></iframe>
   <figcaption class="slewdemo__note">
     
       ドラッグで視点を回転できます。拡大・縮小は Ctrl＋スクロールかピンチ操作で行います（Ctrl を押さない場合は，ページ全体がスクロールします）。下の帯グラフをクリックすると，その時刻に移動します。<a href="https://gdaclab.web.nitech.ac.jp/assets/demos/sun-safe-slew/?lang=ja" target="_blank" rel="noopener">別のタブで開く</a>と，計器と凡例がすべて表示されます。
@@ -277,13 +277,13 @@
 
 <h2 id="画面の読み方">画面の読み方</h2>
 
-<p>太陽・禁止方向・2つの観測対象には，画面上にラベルが表示されます。線の色の意味は次のとおりです。</p>
+<p>太陽・禁止領域・2つの観測対象には，画面上にラベルが表示されます。線の色の意味は次のとおりです。</p>
 
 <ul>
   <li><strong>青緑</strong> — カメラが実際に向いている方向と，通ってきた軌跡</li>
   <li><strong>黄</strong> — 修正後の目標。制御器がいま目指している方向で，青緑の向きがこれを少し遅れて追いかけます</li>
-  <li><strong>赤</strong> — 最終的な向きへそのまま向かったときの経路。禁止方向を横切るので，実際には選べません</li>
-  <li><strong>橙の円錐</strong> — 太陽から 25° 以内の禁止方向</li>
+  <li><strong>赤</strong> — 最終的な向きへそのまま向かったときの経路。禁止領域を横切るので，実際には選べません</li>
+  <li><strong>橙の円錐</strong> — 太陽から 25° 以内の指向禁止領域</li>
 </ul>
 
 <p>太陽との角度は画面上に数値で表示され，25° を下回ると赤くなります。</p>
@@ -294,7 +294,7 @@
 
 <p>障害物のある部屋でドローンを動かす場面にたとえると，分かりやすいでしょう。最終的な目的地をいきなり目標にするのではなく，目標値を少しずつ動かし，障害物にぶつからない範囲でだけ先へ進めます。ドローンは，その目標値を追いかけているうちに，障害物をよけて目的地に着きます。</p>
 
-<p>姿勢制御でも同じ原理を使います。目標の姿勢は最終的な向きへ少しずつ動いていきますが，そのまま進むと禁止方向に入ってしまうときは，その方向へは動きません。画面の黄色い光線が，この修正後の目標です。宇宙機が禁止方向を回り込むのは，進んでよい方向だけが残った結果であって，回り道が最初から決まっているからではありません。「安全余裕の使用率」の計器は，現在の状態が制約にどれだけ近づいているかを表しています。</p>
+<p>姿勢制御でも同じ原理を使います。目標の姿勢は最終的な向きへ少しずつ動いていきますが，そのまま進むと禁止領域に入ってしまうときは，その方向へは動きません。画面の黄色い光線が，この修正後の目標です。宇宙機が禁止領域を回り込むのは，進んでよい方向だけが残った結果であって，回り道が最初から決まっているからではありません。「安全余裕の使用率」の計器は，現在の状態が制約にどれだけ近づいているかを表しています。</p>
 
 <p>この方法の長所は，<strong>計算が軽い</strong>ことです。動作中に最適化問題を解く必要がなく，あらかじめ導いておいた式を計算するだけなので，宇宙機に搭載された小さな計算機でも動作します。考え方は<a href="https://gdaclab.web.nitech.ac.jp/ja/research/">研究内容</a>のページにまとめています。</p>
 
@@ -306,7 +306,7 @@
 
 <h2 id="この計算に含めていないもの">この計算に含めていないもの</h2>
 
-<p>これは制御の考え方を示すための計算です。外乱トルク，角速度の上限，リアクションホイールにたまる角運動量の管理，地球や月の方向に対する禁止方向など，実際の運用で併せて考える必要がある要素は含めていません。</p>
+<p>これは制御の考え方を示すための計算です。外乱トルク，角速度の上限，リアクションホイールにたまる角運動量の管理，地球や月に対する指向禁止領域など，実際の運用で併せて考える必要がある要素は含めていません。</p>
 
 <h2 id="出典">出典</h2>
 
@@ -349,13 +349,13 @@
 
 <div class="page__footer-copyright">
   &copy; 2026 GDAC Lab<br />
-  <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> と <a href="https://github.com/academicpages/academicpages.github.io">AcademicPages</a>（<a href="https://mademistakes.com/work/minimal-mistakes-jekyll-theme/" rel="nofollow">Minimal Mistakes</a> のフォーク）で構築しています。最終更新：2026-12-19 20:02 JST
+  <a href="https://jekyllrb.com" rel="nofollow">Jekyll</a> と <a href="https://github.com/academicpages/academicpages.github.io">AcademicPages</a>（<a href="https://mademistakes.com/work/minimal-mistakes-jekyll-theme/" rel="nofollow">Minimal Mistakes</a> のフォーク）で構築しています。最終更新：2026-12-19 20:10 JST
 </div>
 
       </footer>
     </div>
 
-    <script defer src="https://gdaclab.web.nitech.ac.jp/assets/js/site.js?v=1797678149"></script>
+    <script defer src="https://gdaclab.web.nitech.ac.jp/assets/js/site.js?v=1797678615"></script>
 
 
   </body>
