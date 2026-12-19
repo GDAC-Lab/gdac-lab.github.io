@@ -137,6 +137,8 @@ export class MujocoView {
     // so a drag is resolved by intersecting the pointer ray with that plane.
     this.raycaster = new THREE.Raycaster();
     this.targetPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this._ndcVec = new THREE.Vector2();
+    this._hitVec = new THREE.Vector3();
     const markerEntry = this.geomMeshes.find((m) => m.mesh.name === 'overlay_reference_marker_0_geom');
     this.marker = markerEntry ? markerEntry.mesh : null;
     this.markerGrab = null;
@@ -149,13 +151,17 @@ export class MujocoView {
       );
       this.marker.add(this.markerGrab);
     }
+    this._staticSynced = false;
   }
 
   /* ---------------------------------------------------------- picking */
 
   _ndc(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect();
-    return new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    return this._ndcVec.set(
+      ((clientX - r.left) / r.width) * 2 - 1,
+      -((clientY - r.top) / r.height) * 2 + 1,
+    );
   }
 
   /** Is the pointer over the reference marker? */
@@ -168,7 +174,7 @@ export class MujocoView {
   /** Where the pointer ray meets the y = 0 plane, as {x, z}, or null if it does not. */
   projectToTargetPlane(clientX, clientY) {
     this.raycaster.setFromCamera(this._ndc(clientX, clientY), this.camera);
-    const hit = this.raycaster.ray.intersectPlane(this.targetPlane, new THREE.Vector3());
+    const hit = this.raycaster.ray.intersectPlane(this.targetPlane, this._hitVec);
     return hit ? { x: hit.x, z: hit.z } : null;
   }
 
@@ -194,6 +200,7 @@ export class MujocoView {
     const type = model.geom_type;
     const size = model.geom_size;
     const rgba = model.geom_rgba;
+    const bodyId = model.geom_bodyid;
     for (let i = 0; i < model.ngeom; i += 1) {
       const t = type[i];
       const half = [size[i * 3], size[i * 3 + 1], size[i * 3 + 2]];
@@ -208,7 +215,8 @@ export class MujocoView {
       mesh.receiveShadow = true;
       mesh.name = name;
       this.scene.add(mesh);
-      meshes.push({ index: i, mesh });
+      // Geoms attached to the world body (body 0) never move after mj_forward.
+      meshes.push({ index: i, mesh, isStatic: bodyId ? bodyId[i] === 0 : false });
     }
     return meshes;
   }
@@ -219,6 +227,7 @@ export class MujocoView {
     const type = model.site_type;
     const size = model.site_size;
     const rgba = model.site_rgba;
+    const bodyId = model.site_bodyid;
     for (let i = 0; i < model.nsite; i += 1) {
       const t = type[i];
       if (t !== CYLINDER && t !== SPHERE) continue;
@@ -230,17 +239,19 @@ export class MujocoView {
       mesh.castShadow = false;
       mesh.name = mujoco.mj_id2name(model, enumValue(mujoco.mjtObj.mjOBJ_SITE), i) || '';
       this.scene.add(mesh);
-      meshes.push({ index: i, mesh });
+      meshes.push({ index: i, mesh, isStatic: bodyId ? bodyId[i] === 0 : false });
     }
     return meshes;
   }
 
   /** Copy a MuJoCo world transform (row-major 3x3 + position) onto a mesh. */
   static _applyTransform(mesh, pos, mat, base) {
+    const m9 = base * 9;
+    const p3 = base * 3;
     mesh.matrix.set(
-      mat[base * 9 + 0], mat[base * 9 + 1], mat[base * 9 + 2], pos[base * 3 + 0],
-      mat[base * 9 + 3], mat[base * 9 + 4], mat[base * 9 + 5], pos[base * 3 + 1],
-      mat[base * 9 + 6], mat[base * 9 + 7], mat[base * 9 + 8], pos[base * 3 + 2],
+      mat[m9 + 0], mat[m9 + 1], mat[m9 + 2], pos[p3 + 0],
+      mat[m9 + 3], mat[m9 + 4], mat[m9 + 5], pos[p3 + 1],
+      mat[m9 + 6], mat[m9 + 7], mat[m9 + 8], pos[p3 + 2],
       0, 0, 0, 1,
     );
     mesh.matrixWorldNeedsUpdate = true;
@@ -250,10 +261,22 @@ export class MujocoView {
   sync(data) {
     const gp = data.geom_xpos;
     const gm = data.geom_xmat;
-    for (const { index, mesh } of this.geomMeshes) MujocoView._applyTransform(mesh, gp, gm, index);
+    const syncStatic = !this._staticSynced;
+    for (let k = 0; k < this.geomMeshes.length; k += 1) {
+      const entry = this.geomMeshes[k];
+      if (!entry.mesh.visible) continue;
+      if (entry.isStatic && !syncStatic) continue;
+      MujocoView._applyTransform(entry.mesh, gp, gm, entry.index);
+    }
     const sp = data.site_xpos;
     const sm = data.site_xmat;
-    for (const { index, mesh } of this.siteMeshes) MujocoView._applyTransform(mesh, sp, sm, index);
+    for (let k = 0; k < this.siteMeshes.length; k += 1) {
+      const entry = this.siteMeshes[k];
+      if (!entry.mesh.visible) continue;
+      if (entry.isStatic && !syncStatic) continue;
+      MujocoView._applyTransform(entry.mesh, sp, sm, entry.index);
+    }
+    this._staticSynced = true;
   }
 
   setBackground(theme) {

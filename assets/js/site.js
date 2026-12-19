@@ -68,6 +68,7 @@
   var masthead = document.querySelector(".masthead");
   var sidebar = document.querySelector(".sidebar");
   var linksButton = document.querySelector(".author__urls-wrapper button");
+  var visible = nav ? nav.querySelector(".visible-links") : null;
 
   /* Width of the content box: the box less its padding and border. */
   function contentWidth(el) {
@@ -81,11 +82,26 @@
     return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
   }
 
+  /* Coalesce resize / ResizeObserver bursts to one layout pass per frame. */
+  function scheduleOnce(fn) {
+    var queued = false;
+    return function () {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        fn();
+      });
+    };
+  }
+
   if (nav) {
     var navToggle = nav.querySelector(".greedy-nav__toggle");
-    var visible = nav.querySelector(".visible-links");
     var hidden = nav.querySelector(".hidden-links");
+    var tail = visible.querySelector(":scope > li.tail");
     var breaks = [];
+    var lastMastheadPx = "";
+    var lastSidebarPad = null;
 
     var movable = function () {
       return visible.querySelectorAll(":scope > li:not(.persist)");
@@ -106,26 +122,30 @@
 
     var updateNav = function () {
       var space = available();
+      var visWidth = contentWidth(visible);
 
-      if (contentWidth(visible) > space) {
+      if (visWidth > space) {
         /* Too wide: move items out, last first, until the bar fits. */
-        var items = movable();
-        while (contentWidth(visible) > space && items.length > 0) {
-          breaks.push(contentWidth(visible));
-          hidden.insertBefore(items[items.length - 1], hidden.firstChild);
-          space = available();
-          navToggle.classList.remove("hidden");
-          items = movable();
+        var items = Array.prototype.slice.call(movable());
+        var toggleShown = !navToggle.classList.contains("hidden");
+        while (visWidth > space && items.length > 0) {
+          breaks.push(visWidth);
+          hidden.insertBefore(items.pop(), hidden.firstChild);
+          if (!toggleShown) {
+            navToggle.classList.remove("hidden");
+            toggleShown = true;
+            space = available();
+          }
+          visWidth = contentWidth(visible);
         }
       } else {
         /* Room to spare: bring items back, in order, ahead of the language
            switch and the theme toggle at the end of the bar. */
-        var tail = visible.querySelector(":scope > li.tail");
         while (breaks.length > 0 && space > breaks[breaks.length - 1]) {
           visible.insertBefore(hidden.firstElementChild, tail);
           breaks.pop();
         }
-        if (breaks.length < 1) {
+        if (breaks.length < 1 && !navToggle.classList.contains("hidden")) {
           navToggle.classList.add("hidden");
           closeOverflow();
         }
@@ -133,11 +153,18 @@
 
       /* The masthead is fixed, so the page starts below it. Its height
          changes as the bar's font size and contents do. */
-      var mastheadHeight = parseFloat(getComputedStyle(masthead).height);
-      document.body.style.paddingTop = mastheadHeight + "px";
-      root.style.setProperty("--masthead-height", mastheadHeight + "px");
+      var mastheadPx = parseFloat(getComputedStyle(masthead).height) + "px";
+      if (mastheadPx !== lastMastheadPx) {
+        lastMastheadPx = mastheadPx;
+        document.body.style.paddingTop = mastheadPx;
+        root.style.setProperty("--masthead-height", mastheadPx);
+      }
       if (sidebar) {
-        sidebar.style.paddingTop = isShown(linksButton) ? "" : mastheadHeight + "px";
+        var sidebarPad = isShown(linksButton) ? "" : mastheadPx;
+        if (sidebarPad !== lastSidebarPad) {
+          lastSidebarPad = sidebarPad;
+          sidebar.style.paddingTop = sidebarPad;
+        }
       }
     };
 
@@ -151,7 +178,7 @@
        first measurement is made as if it were showing. */
     navToggle.classList.remove("hidden");
     updateNav();
-    window.addEventListener("resize", updateNav);
+    window.addEventListener("resize", scheduleOnce(updateNav));
   }
 
   /* ------------------------------------------------------------------------
@@ -171,54 +198,55 @@
        the menu and count as hovering, and the menu would stay stuck open. */
     var canHover = window.matchMedia("(hover: hover) and (pointer: fine)");
 
-    var toggleOf = function (li) {
-      return li.querySelector(".masthead__group-toggle");
-    };
+    var groupEntries = Array.prototype.map.call(groups, function (li) {
+      return { li: li, toggle: li.querySelector(".masthead__group-toggle") };
+    });
 
-    var setOpen = function (li, open) {
-      li.classList.toggle("is-open", open);
-      toggleOf(li).setAttribute("aria-expanded", open ? "true" : "false");
+    var setOpen = function (entry, open) {
+      entry.li.classList.toggle("is-open", open);
+      entry.toggle.setAttribute("aria-expanded", open ? "true" : "false");
     };
 
     var closeAll = function (except) {
-      Array.prototype.forEach.call(groups, function (li) {
-        if (li !== except) setOpen(li, false);
-      });
+      for (var i = 0; i < groupEntries.length; i += 1) {
+        if (groupEntries[i] !== except) setOpen(groupEntries[i], false);
+      }
     };
 
     /* In the overflow menu the submenu is a plain indented list, so opening it
        on hover would make the menu jump around under the pointer. */
     var inBar = function (li) {
-      return li.parentElement === nav.querySelector(".visible-links");
+      return li.parentElement === visible;
     };
 
-    Array.prototype.forEach.call(groups, function (li) {
+    groupEntries.forEach(function (entry) {
+      var li = entry.li;
       li.addEventListener("mouseenter", function () {
-        if (canHover.matches && inBar(li)) { closeAll(li); setOpen(li, true); }
+        if (canHover.matches && inBar(li)) { closeAll(entry); setOpen(entry, true); }
       });
       li.addEventListener("mouseleave", function () {
-        if (canHover.matches && inBar(li)) setOpen(li, false);
+        if (canHover.matches && inBar(li)) setOpen(entry, false);
       });
 
-      toggleOf(li).addEventListener("click", function (e) {
+      entry.toggle.addEventListener("click", function (e) {
         /* With a mouse the menu is already open by the time the pointer
            reaches the entry, so a click must not shut it. `detail` is 0 for
            a click made with Enter or Space, which still toggles. */
         if (canHover.matches && e.detail > 0 && inBar(li) && li.classList.contains("is-open")) return;
         var willOpen = !li.classList.contains("is-open");
-        closeAll(li);
-        setOpen(li, willOpen);
+        closeAll(entry);
+        setOpen(entry, willOpen);
       });
 
       /* Leaving the menu with Tab closes it; relatedTarget is where focus went. */
       li.addEventListener("focusout", function (e) {
-        if (!li.contains(e.relatedTarget)) setOpen(li, false);
+        if (!li.contains(e.relatedTarget)) setOpen(entry, false);
       });
 
       li.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && li.classList.contains("is-open")) {
-          setOpen(li, false);
-          toggleOf(li).focus();
+          setOpen(entry, false);
+          entry.toggle.focus();
         }
       });
     });
@@ -247,14 +275,19 @@
 
   var footer = document.querySelector(".page__footer");
   if (footer) {
+    var lastFooterMargin = "";
     var bumpFooter = function () {
       var cs = getComputedStyle(footer);
-      document.body.style.marginBottom =
-        parseFloat(cs.height) + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) + "px";
+      var margin = (parseFloat(cs.height) + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom)) + "px";
+      if (margin !== lastFooterMargin) {
+        lastFooterMargin = margin;
+        document.body.style.marginBottom = margin;
+      }
     };
+    var scheduleFooter = scheduleOnce(bumpFooter);
     bumpFooter();
     /* Its height changes as its text reflows, its top margin with the font size. */
-    if (window.ResizeObserver) new ResizeObserver(bumpFooter).observe(footer);
-    window.addEventListener("resize", bumpFooter);
+    if (window.ResizeObserver) new ResizeObserver(scheduleFooter).observe(footer);
+    window.addEventListener("resize", scheduleFooter);
   }
 })();

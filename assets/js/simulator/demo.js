@@ -93,6 +93,20 @@ class SimulatorDemo {
     this.rateWindowStart = 0;
     this.dragging3d = false;
     this.hovering3d = false;
+
+    // Reusable scratch buffers so the 200 Hz control loop and 60 fps frame
+    // loop avoid per-tick heap allocations.
+    this._state = {
+      position: [0, 0, 0],
+      velocity: [0, 0, 0],
+      angularVelocityBody: [0, 0, 0],
+      rotationMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    };
+    this._targetArr = [this.targetPos.x, 0, this.targetPos.z];
+    this._thrusts = [0, 0, 0, 0];
+    this._padDroneX = '';
+    this._padDroneY = '';
+    this._boundFrame = (t) => this.frame(t);
   }
 
   say(key, fallback) {
@@ -141,6 +155,14 @@ class SimulatorDemo {
     this.root.dataset.simState = 'loading';
     if (this.gate) this.gate.hidden = true;
     this.setStatus(this.say('loading', 'Loading the physics engine…'), 'loading');
+    // Start fetching the optional CAD mesh in parallel with MuJoCo and three.js
+    // so the 250 KB mesh transfer overlaps with the WASM download and compile.
+    const meshPromise = this.meshUrl
+      ? import(DRONE_MESH_URL)
+        .then(async (mod) => ({ DroneMesh: mod.DroneMesh, bundle: await mod.loadDroneMesh(this.meshUrl) }))
+        .catch((error) => ({ error }))
+      : Promise.resolve(null);
+
     const [{ default: loadMujoco }, { MujocoView }, xml] = await Promise.all([
       import(ENGINE_URL),
       import(VIEW_URL),
@@ -167,7 +189,7 @@ class SimulatorDemo {
     this.view = new MujocoView(this.canvas, this.model, mujoco);
     this.view.setBackground(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
     this.view.resize();
-    await this._loadDroneMesh();
+    this._attachDroneMesh(await meshPromise);
     this.setTarget(this.targetPos.x, this.targetPos.z);
     mujoco.mj_forward(this.model, this.data);
     this._syncView(0);
@@ -180,16 +202,19 @@ class SimulatorDemo {
   }
 
   /**
-   * Swap MuJoCo's collision primitives for the lab's CAD, if the bundle is
-   * there. Optional by design: the demo is about the controller, so a failure
-   * here leaves the boxes and cylinders in place and says nothing.
+   * Swap MuJoCo's collision primitives for the lab's CAD, if the bundle
+   * loaded cleanly. Optional by design: the demo is about the controller, so a
+   * failure here leaves the boxes and cylinders in place and says nothing.
    */
-  async _loadDroneMesh() {
-    if (!this.meshUrl) return;
+  _attachDroneMesh(loaded) {
+    if (!loaded) return;
+    if (loaded.error) {
+      this.droneMesh = null;
+      if (window.console) console.info('simulator: drawing the primitives —', loaded.error.message);
+      return;
+    }
     try {
-      const { loadDroneMesh, DroneMesh } = await import(DRONE_MESH_URL);
-      const bundle = await loadDroneMesh(this.meshUrl);
-      this.droneMesh = new DroneMesh(this.view, bundle, this.model, this.mujoco);
+      this.droneMesh = new loaded.DroneMesh(this.view, loaded.bundle, this.model, this.mujoco);
     } catch (error) {
       this.droneMesh = null;
       if (window.console) console.info('simulator: drawing the primitives —', error.message);
@@ -219,29 +244,45 @@ class SimulatorDemo {
     };
   }
 
-  /** Assemble exactly the state the simulator publishes over UDP. */
-  readState() {
+  /** Populate `out` with the exact state the simulator publishes over UDP. */
+  _readStateInto(out) {
     const s = this.data.sensordata;
     const a = this.sensors;
-    const v3 = (adr) => [s[adr], s[adr + 1], s[adr + 2]];
-    const x = v3(a.xAxis);
-    const y = v3(a.yAxis);
-    const z = v3(a.zAxis);
-    // Columns are the body axes in world coordinates; stored row-major.
-    const R = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
-    const omegaWorld = v3(a.angularVelocity);
+    const ax = a.xAxis, ay = a.yAxis, az = a.zAxis;
+    const r0 = s[ax], r1 = s[ay], r2 = s[az];
+    const r3 = s[ax + 1], r4 = s[ay + 1], r5 = s[az + 1];
+    const r6 = s[ax + 2], r7 = s[ay + 2], r8 = s[az + 2];
+    const R = out.rotationMatrix;
+    R[0] = r0; R[1] = r1; R[2] = r2;
+    R[3] = r3; R[4] = r4; R[5] = r5;
+    R[6] = r6; R[7] = r7; R[8] = r8;
+
+    const aw = a.angularVelocity;
+    const wx = s[aw], wy = s[aw + 1], wz = s[aw + 2];
+    const wb = out.angularVelocityBody;
     // The controller wants body-frame rates: omega_body = R^T omega_world.
-    const angularVelocityBody = [
-      R[0] * omegaWorld[0] + R[3] * omegaWorld[1] + R[6] * omegaWorld[2],
-      R[1] * omegaWorld[0] + R[4] * omegaWorld[1] + R[7] * omegaWorld[2],
-      R[2] * omegaWorld[0] + R[5] * omegaWorld[1] + R[8] * omegaWorld[2],
-    ];
-    return {
-      position: v3(a.position),
-      velocity: v3(a.velocity),
-      angularVelocityBody,
-      rotationMatrix: R,
-    };
+    wb[0] = r0 * wx + r3 * wy + r6 * wz;
+    wb[1] = r1 * wx + r4 * wy + r7 * wz;
+    wb[2] = r2 * wx + r5 * wy + r8 * wz;
+
+    const ap = a.position;
+    const pos = out.position;
+    pos[0] = s[ap]; pos[1] = s[ap + 1]; pos[2] = s[ap + 2];
+
+    const av = a.velocity;
+    const vel = out.velocity;
+    vel[0] = s[av]; vel[1] = s[av + 1]; vel[2] = s[av + 2];
+    return out;
+  }
+
+  /** Assemble exactly the state the simulator publishes over UDP. */
+  readState() {
+    return this._readStateInto({
+      position: [0, 0, 0],
+      velocity: [0, 0, 0],
+      angularVelocityBody: [0, 0, 0],
+      rotationMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    });
   }
 
   /* ---------------------------------------------------------------- target */
@@ -256,8 +297,13 @@ class SimulatorDemo {
    * still shows the marker moving.
    */
   setTarget(x, z) {
-    this.targetPos = { x: clamp(x, TARGET_LIMITS.x), z: clamp(z, TARGET_LIMITS.z) };
-    this._placeMarker(this.target());
+    const cx = clamp(x, TARGET_LIMITS.x);
+    const cz = clamp(z, TARGET_LIMITS.z);
+    this.targetPos.x = cx;
+    this.targetPos.z = cz;
+    this._targetArr[0] = cx;
+    this._targetArr[2] = cz;
+    this._placeMarker(this._targetArr);
     this._syncTargetLabels();
     this._syncPadTarget();
     if (this.view && !this.running) {
@@ -314,13 +360,20 @@ class SimulatorDemo {
     this.padTargetDot.setAttribute('cy', sy.toFixed(1));
   }
 
-  _syncPadDrone(position) {
+  _syncPadDrone(x, z) {
     if (!this.padDroneDot) return;
-    const { sx, sy } = SimulatorDemo._worldToPad(position[0], position[2]);
-    this.padDroneDot.setAttribute('cx', sx.toFixed(1));
-    this.padDroneDot.setAttribute('cy', sy.toFixed(1));
+    const sx = ((x - PAD.x0) * 100).toFixed(1);
+    const sy = ((PAD.z1 - z) * 100).toFixed(1);
+    if (sx !== this._padDroneX) {
+      this._padDroneX = sx;
+      this.padDroneDot.setAttribute('cx', sx);
+    }
+    if (sy !== this._padDroneY) {
+      this._padDroneY = sy;
+      this.padDroneDot.setAttribute('cy', sy);
+    }
     if (this.insetHeight) {
-      const text = `${position[2].toFixed(2)} m`;
+      const text = `${z.toFixed(2)} m`;
       if (this.insetHeight.textContent !== text) this.insetHeight.textContent = text;
     }
   }
@@ -432,15 +485,32 @@ class SimulatorDemo {
     return count;
   }
 
+  /** Whether any active contact involves the wall (short-circuits on first hit). */
+  _hasWallContact() {
+    const { data, wallGeomId } = this;
+    if (wallGeomId < 0) return false;
+    for (let i = 0; i < data.ncon; i += 1) {
+      const c = data.contact.get(i);
+      if (c.geom1 === wallGeomId || c.geom2 === wallGeomId) return true;
+    }
+    return false;
+  }
+
   step(seconds) {
     const { mujoco, model, data } = this;
     const steps = Math.min(Math.round(seconds / this.timestep), Math.round(MAX_CATCHUP_SECONDS / this.timestep));
-    const target = this.target();
+    const target = this._targetArr;
+    const ctrl = data.ctrl;
+    const state = this._state;
+    const thrusts = this._thrusts;
     for (let i = 0; i < steps; i += 1) {
       if (this.stepCounter % CONTROL_DECIMATION === 0) {
-        const thrusts = computeHoverControl(this.readState(), target, WALL_DEMO_CONFIG);
-        const ctrl = data.ctrl;
-        for (let j = 0; j < thrusts.length; j += 1) ctrl[j] = thrusts[j];
+        this._readStateInto(state);
+        computeHoverControl(state, target, WALL_DEMO_CONFIG, thrusts);
+        ctrl[0] = thrusts[0];
+        ctrl[1] = thrusts[1];
+        ctrl[2] = thrusts[2];
+        ctrl[3] = thrusts[3];
       }
       mujoco.mj_step(model, data);
       this.stepCounter += 1;
@@ -451,18 +521,20 @@ class SimulatorDemo {
 
   frame(nowMs) {
     if (!this.running) return;
-    this.rafHandle = requestAnimationFrame((t) => this.frame(t));
+    this.rafHandle = requestAnimationFrame(this._boundFrame);
     const elapsed = this.lastFrameMs ? (nowMs - this.lastFrameMs) / 1000 : 0;
     this.lastFrameMs = nowMs;
     const speed = Number(this.speedSelect ? this.speedSelect.value : 1) || 1;
     if (elapsed > 0) this.step(elapsed * speed);
     this._syncView(Math.min(elapsed, 0.1) * speed);
     this.view.render();
-    this._syncPadDrone(this.readState().position);
-    this._updateReadout(nowMs);
+    const s = this.data.sensordata;
+    const ap = this.sensors.position;
+    this._syncPadDrone(s[ap], s[ap + 2]);
+    this._updateReadout(nowMs, s[ap + 2]);
   }
 
-  _updateReadout(nowMs) {
+  _updateReadout(nowMs, height) {
     if (!this.rateWindowStart) this.rateWindowStart = nowMs;
     if (nowMs - this.rateWindowStart < 400) return;
     const wallSeconds = (nowMs - this.rateWindowStart) / 1000;
@@ -470,12 +542,11 @@ class SimulatorDemo {
     this.stepsThisSecond = 0;
     this.rateWindowStart = nowMs;
 
-    const position = this.readState().position;
-    const contacts = this.wallContacts();
+    const inContact = this._hasWallContact();
     if (this.readout.time) this.readout.time.textContent = `${this.data.time.toFixed(1)} s`;
-    if (this.readout.height) this.readout.height.textContent = `${position[2].toFixed(2)} m`;
+    if (this.readout.height) this.readout.height.textContent = `${height.toFixed(2)} m`;
     if (this.readout.contact) {
-      this.readout.contact.textContent = contacts > 0
+      this.readout.contact.textContent = inContact
         ? this.say('contactYes', 'in contact')
         : this.say('contactNo', 'not in contact');
     }
@@ -491,7 +562,7 @@ class SimulatorDemo {
     this.rateWindowStart = 0;
     this.root.dataset.simState = 'running';
     if (this.playButton) this.playButton.textContent = this.say('pause', 'Pause');
-    this.rafHandle = requestAnimationFrame((t) => this.frame(t));
+    this.rafHandle = requestAnimationFrame(this._boundFrame);
   }
 
   stop() {
@@ -503,12 +574,14 @@ class SimulatorDemo {
 
   reset() {
     this.mujoco.mj_resetData(this.model, this.data);
-    this._placeMarker(this.target());
+    this._placeMarker(this._targetArr);
     this.mujoco.mj_forward(this.model, this.data);
     this.stepCounter = 0;
     this._syncView(0);
     this.view.render();
-    this._syncPadDrone(this.readState().position);
+    const s = this.data.sensordata;
+    const ap = this.sensors.position;
+    this._syncPadDrone(s[ap], s[ap + 2]);
   }
 
   _wireControls() {
@@ -527,7 +600,9 @@ class SimulatorDemo {
     }
     this._wirePad();
     this._wire3dDrag();
-    this._syncPadDrone(this.readState().position);
+    const s = this.data.sensordata;
+    const ap = this.sensors.position;
+    this._syncPadDrone(s[ap], s[ap + 2]);
 
     const resize = () => {
       this.view.resize();

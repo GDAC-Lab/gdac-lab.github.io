@@ -165,8 +165,7 @@ export class DroneMesh {
       if (entry) { entry.mesh.visible = false; this.hidden.push(entry.mesh); }
     }
 
-    this._m = new THREE.Matrix4();
-    this._local = new THREE.Matrix4();
+    this._offset = new THREE.Vector3();
   }
 
   /**
@@ -176,7 +175,13 @@ export class DroneMesh {
   _reference(geomIndex) {
     const q = quatAt(this.model.geom_quat, geomIndex);
     const p = vec3At(this.model.geom_pos, geomIndex);
-    return { index: geomIndex, invQuat: q.clone().invert(), localPos: p };
+    const invRot = new THREE.Matrix4().makeRotationFromQuaternion(q.invert());
+    return {
+      index: geomIndex,
+      invRot,
+      localPos: p,
+      hasLocalPos: p.lengthSq() > 0,
+    };
   }
 
   /** Place a mesh on the body frame of the geom it references. */
@@ -184,22 +189,28 @@ export class DroneMesh {
     const i = ref.index;
     const m = data.geom_xmat;
     const p = data.geom_xpos;
+    const m9 = i * 9;
+    const p3 = i * 3;
+    const tm = target.matrix;
     // geom_xmat = R_body * R_local, so R_body = geom_xmat * R_local^-1.
-    this._m.set(
-      m[i * 9 + 0], m[i * 9 + 1], m[i * 9 + 2], 0,
-      m[i * 9 + 3], m[i * 9 + 4], m[i * 9 + 5], 0,
-      m[i * 9 + 6], m[i * 9 + 7], m[i * 9 + 8], 0,
+    tm.set(
+      m[m9 + 0], m[m9 + 1], m[m9 + 2], 0,
+      m[m9 + 3], m[m9 + 4], m[m9 + 5], 0,
+      m[m9 + 6], m[m9 + 7], m[m9 + 8], 0,
       0, 0, 0, 1,
     );
-    this._m.multiply(this._local.makeRotationFromQuaternion(ref.invQuat));
+    tm.multiply(ref.invRot);
     // geom_xpos = body_pos + R_body * local_pos.
-    const offset = ref.localPos.clone().applyMatrix4(this._m);
-    this._m.setPosition(
-      p[i * 3 + 0] - offset.x,
-      p[i * 3 + 1] - offset.y,
-      p[i * 3 + 2] - offset.z,
-    );
-    target.matrix.copy(this._m);
+    if (ref.hasLocalPos) {
+      const offset = this._offset.copy(ref.localPos).applyMatrix4(tm);
+      tm.setPosition(
+        p[p3 + 0] - offset.x,
+        p[p3 + 1] - offset.y,
+        p[p3 + 2] - offset.z,
+      );
+    } else {
+      tm.setPosition(p[p3 + 0], p[p3 + 1], p[p3 + 2]);
+    }
     target.matrixWorldNeedsUpdate = true;
   }
 
@@ -210,7 +221,10 @@ export class DroneMesh {
    */
   sync(data, dt) {
     this._place(this.bodyGroup, this.bodyRef, data);
-    for (const { mesh, ref } of this.parts) this._place(mesh, ref, data);
+    for (let k = 0; k < this.parts.length; k += 1) {
+      const part = this.parts[k];
+      this._place(part.mesh, part.ref, data);
+    }
 
     const ctrl = data.ctrl;
     for (const rotor of this.rotors) {
