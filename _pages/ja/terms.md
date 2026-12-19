@@ -17,7 +17,7 @@ lang_ref: terms
 
 本サイトは静的なウェブサイトです。アカウント機能・コメント欄・問い合わせフォームはなく，閲覧者の情報を収集することはありません。**アクセス解析・広告・Cookie のいずれも使用していません。**フォント・スタイルシート・スクリプト・画像はすべて本サイトから配信しているため，ページを閲覧しただけで外部の事業者のサーバと通信することもありません。
 
-[シミュレータ]({{ base_path }}/ja/simulator/)の物理計算は，お使いのブラウザの中で実行しています。[禁止方向を避ける姿勢制御]({{ base_path }}/ja/sun-safe-slew/)のアニメーションは，事前に計算した結果を再生しています。どちらも，計算結果・操作内容・端末の情報が外部へ送信されることはありません。
+[ドローンシミュレータ]({{ base_path }}/ja/simulator/)の物理計算は，お使いのブラウザの中で実行しています。[衛星姿勢制御デモ]({{ base_path }}/ja/sun-safe-slew/)のアニメーションは，事前に計算した結果を再生しています。どちらも，計算結果・操作内容・端末の情報が外部へ送信されることはありません。
 
 表示（ライト／ダーク）を切り替えた場合は，その選択だけがお使いのブラウザ内に保存されます。この情報が端末の外に送られることはなく，ブラウザのサイトデータを消去すると削除されます。
 
@@ -37,7 +37,7 @@ lang_ref: terms
 
 本サイトは，[Academic Pages](https://github.com/academicpages/academicpages.github.io)（[Minimal Mistakes](https://mademistakes.com/work/minimal-mistakes-jekyll-theme/) のフォーク，© 2016 Michael Rose，MIT License）をもとに，[Jekyll](https://jekyllrb.com) で構築しています。アイコンには [Font Awesome Free](https://fontawesome.com/)（© Fonticons, Inc.，アイコンは CC BY 4.0，フォントは SIL Open Font License 1.1）と [Academicons](https://jpswalsh.github.io/academicons/)（SIL Open Font License 1.1）を，ブラウザのタブに表示されるアイコンには [OOjs UI](https://www.mediawiki.org/wiki/OOUI) の academic アイコン（© OOjs UI Team and other contributors，MIT License）を使用しています。
 
-[シミュレータ]({{ base_path }}/ja/simulator/)のページでは [MuJoCo](https://mujoco.org/)（© Google DeepMind，Apache License 2.0）と [three.js](https://threejs.org/)（MIT License）を使用しています。[禁止方向を避ける姿勢制御]({{ base_path }}/ja/sun-safe-slew/)のページでは，three.js，書体の [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch)（© 2018 The Chakra Petch Project Authors）と [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono)（© 2017 IBM Corp.，いずれも SIL Open Font License 1.1），基本図形から生成した衛星の形状データ（CC0-1.0）を使用しています。いずれも外部のサーバではなく本サイトから配信しており，ライセンスの全文も併せて配置しています。
+[ドローンシミュレータ]({{ base_path }}/ja/simulator/)のページでは [MuJoCo](https://mujoco.org/)（© Google DeepMind，Apache License 2.0）と [three.js](https://threejs.org/)（MIT License）を使用しています。[衛星姿勢制御デモ]({{ base_path }}/ja/sun-safe-slew/)のページでは，three.js，書体の [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch)（© 2018 The Chakra Petch Project Authors）と [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono)（© 2017 IBM Corp.，いずれも SIL Open Font License 1.1），基本図形から生成した衛星の形状データ（CC0-1.0）を使用しています。いずれも外部のサーバではなく本サイトから配信しており，ライセンスの全文も併せて配置しています。
 
 ## お問い合わせ
 
