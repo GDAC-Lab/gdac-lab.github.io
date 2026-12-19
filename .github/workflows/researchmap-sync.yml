@@ -41,9 +41,6 @@ jobs:
       # Puts the requests in Crossref's and DataCite's polite pools. Set under
       # Settings → Secrets and variables → Actions → Variables.
       CROSSREF_CONTACT_EMAIL: ${{ vars.CROSSREF_CONTACT_EMAIL }}
-      # Share the published_papers snapshot across the three sync scripts so
-      # researchmap is fetched once instead of three times per run.
-      RESEARCHMAP_CACHE_DIR: ${{ runner.temp }}/researchmap-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -54,6 +51,8 @@ jobs:
       # A failure here stops the job: there is nothing to commit and nothing to
       # deploy, and the site keeps the list it already has.
       - name: Fetch publications from researchmap
+        env:
+          RESEARCHMAP_CACHE_DIR: ${{ runner.temp }}/researchmap-cache
         run: python3 scripts/fetch_researchmap_publications.py
 
       # The script exits non-zero only when a preprint could not be resolved
@@ -65,6 +64,8 @@ jobs:
       - name: Resolve preprints (arXiv, DataCite, Crossref)
         id: preprints
         continue-on-error: true
+        env:
+          RESEARCHMAP_CACHE_DIR: ${{ runner.temp }}/researchmap-cache
         run: python3 scripts/sync_preprints_from_sources.py
 
       # _cv/journals.bib and _cv/proceedings.bib for the English CV: researchmap
@@ -73,6 +74,8 @@ jobs:
       - name: Build the CV bibliography
         id: cv
         continue-on-error: true
+        env:
+          RESEARCHMAP_CACHE_DIR: ${{ runner.temp }}/researchmap-cache
         run: python3 scripts/build_cv_bib.py
 
       - name: Heartbeat when the repository has been quiet
