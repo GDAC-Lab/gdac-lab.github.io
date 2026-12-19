@@ -22,10 +22,10 @@ main:
         title_ja: "研究の概要"
         url: /research/
       - title: "Simulator"
-        title_ja: "シミュレータ"
+        title_ja: "ドローンシミュレータ"
         url: /simulator/
       - title: "Attitude control with a keep-out direction"
-        title_ja: "禁止方向を避ける姿勢制御"
+        title_ja: "衛星姿勢制御デモ"
         url: /sun-safe-slew/
 
   - title: "Publications"
