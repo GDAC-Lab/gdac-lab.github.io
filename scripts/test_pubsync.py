@@ -991,5 +991,78 @@ class TestFrontMatter(unittest.TestCase):
         self.assertIn("V&lt;x&gt;", cite)
 
 
+class TestEfficiencyHelpers(TempPubDir):
+    def test_http_get_decompresses_gzip_response(self):
+        import gzip
+
+        payload = b'{"ok": true, "items": [1, 2, 3]}'
+        gz = gzip.compress(payload)
+        seen = {}
+
+        class _GzResp:
+            headers = {"Content-Encoding": "gzip"}
+            def read(self_inner):
+                return gz
+            def __enter__(self_inner):
+                return self_inner
+            def __exit__(self_inner, *a):
+                return False
+
+        def fake_open(req, timeout=60):
+            seen["ae"] = req.headers.get("Accept-encoding")
+            return _GzResp()
+
+        with mock.patch.object(common.urllib.request, "urlopen", fake_open):
+            out = common.http_get("https://example.invalid/data")
+        self.assertEqual(seen["ae"], "gzip")
+        self.assertEqual(out, payload)
+
+    def test_researchmap_cache_reuses_snapshot(self):
+        calls = {"n": 0}
+
+        class _Resp:
+            def read(self_inner):
+                return json.dumps({"items": [paper("1")], "totalResults": 1}).encode()
+            def __enter__(self_inner):
+                return self_inner
+            def __exit__(self_inner, *a):
+                return False
+
+        def fake_open(req, timeout=60):
+            calls["n"] += 1
+            return _Resp()
+
+        cache_dir = str(Path(self._tmp.name) / "rm-cache")
+        with mock.patch.object(common.urllib.request, "urlopen", fake_open), \
+                mock.patch.dict("os.environ", {"RESEARCHMAP_CACHE_DIR": cache_dir}):
+            first = rm.fetch_items("slug")
+            second = rm.fetch_items("slug")
+        self.assertEqual(calls["n"], 1)
+        self.assertEqual(first, second)
+
+    def test_superseded_arxiv_skips_external_resolve(self):
+        src = Path(self._tmp.name) / "preprint_sources.json"
+        src.write_text(json.dumps({"dois": [], "arxiv_ids": ["2610.40502"]}), encoding="utf-8")
+        resolve_calls = {"n": 0}
+
+        def fake_fetch(slug, achievement="published_papers"):
+            if achievement == "misc":
+                return []
+            return [{"rm:id": "9", "paper_title": {"en": "Published"},
+                     "see_also": [{"label": "url", "@id": "https://arxiv.org/abs/2610.40502"}]}]
+
+        def fail_resolve(source):
+            resolve_calls["n"] += 1
+            raise AssertionError("resolve() should not be called when arXiv id is already published")
+
+        with mock.patch.object(pp, "DATA_PATH", src), \
+                mock.patch.object(pp.rm, "fetch_items", fake_fetch), \
+                mock.patch.object(pp, "resolve", fail_resolve), \
+                mock.patch.object(pp, "researchmap_slug", lambda: "someone"):
+            code = pp.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(resolve_calls["n"], 0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

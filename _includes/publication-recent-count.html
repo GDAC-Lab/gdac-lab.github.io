@@ -13,10 +13,14 @@
   your own if you need two counts at once.
 {%- endcomment -%}
 {%- include publication-window.html -%}
-{%- assign recent_count = 0 -%}
-{%- for _doc in include.docs -%}
-  {%- assign _doc_y = _doc.date | date: "%Y" | plus: 0 -%}
-  {%- if pub_years == 0 or _doc_y >= min_pub_y -%}
-    {%- assign recent_count = recent_count | plus: 1 -%}
-  {%- endif -%}
-{%- endfor -%}
+{%- if pub_years == 0 -%}
+  {%- assign recent_count = include.docs.size -%}
+{%- else -%}
+  {%- assign recent_count = 0 -%}
+  {%- for _doc in include.docs -%}
+    {%- assign _doc_y = _doc.date | date: "%Y" | plus: 0 -%}
+    {%- if _doc_y >= min_pub_y -%}
+      {%- assign recent_count = recent_count | plus: 1 -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endif -%}

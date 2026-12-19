@@ -12,13 +12,15 @@
 
 <IfModule mod_mime.c>
   AddType application/wasm .wasm
+  AddType text/plain .obj
+  AddType application/octet-stream .bin
 </IfModule>
 
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE application/wasm
   AddOutputFilterByType DEFLATE application/javascript text/javascript
-  AddOutputFilterByType DEFLATE text/css text/html text/xml application/xml
-  AddOutputFilterByType DEFLATE image/svg+xml application/json
+  AddOutputFilterByType DEFLATE text/css text/html text/plain text/xml application/xml
+  AddOutputFilterByType DEFLATE image/svg+xml application/json application/octet-stream
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -26,8 +28,14 @@
   # A week, not a year with `immutable`: its URL carries no version, and an
   # updated mujoco.js meeting a year-old cached mujoco.wasm would break the
   # simulator. After a week the browser revalidates, and an unchanged file
-  # costs a 304, not a download. Everything else keeps the default.
-  <FilesMatch "\.(wasm)$">
+  # costs a 304, not a download.
+  <FilesMatch "\.(wasm|bin|obj|woff2)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+
+  # Static media and versioned stylesheets/scripts (?v= build timestamp).
+  # HTML keeps the server default so deploys are picked up immediately.
+  <FilesMatch "\.(css|js|jpg|jpeg|png|svg|ico|mp4|webm)$">
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>

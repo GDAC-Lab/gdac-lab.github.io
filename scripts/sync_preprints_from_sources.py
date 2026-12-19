@@ -544,12 +544,19 @@ def main() -> int:
     dropped = 0            # files removed because the paper is out
 
     for source in sources:
+        existing = carry_forward(source.slug)
+        # Skip external arXiv/DataCite/Crossref lookups (and arXiv throttling)
+        # when a published paper on researchmap already links this arXiv id.
+        if source.kind == "arxiv" and source.id in published.by_arxiv:
+            rm_id = published.by_arxiv[source.id]
+            log(f"[preprint] {source}: published as rm:{rm_id}; the preprint is no longer listed")
+            dropped += 1 if existing else 0
+            continue
         try:
             record = resolve(source)
             reason = "no record found"
         except LOOKUP_ERRORS as exc:
             record, reason = None, f"{type(exc).__name__}: {exc}"
-        existing = carry_forward(source.slug)
         title = record.title if record else front_title(existing[1]) if existing else ""
         rm_id = published.match(source, title)
         if rm_id:

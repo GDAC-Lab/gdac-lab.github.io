@@ -11,7 +11,7 @@
 <div>
 
   <div class="author__avatar">
-    <img src="{{ author.avatar | prepend: "/images/" | prepend: base_path }}" class="author__avatar" alt="{% if _ja %}{{ author.name_ja | default: author.name }}のメンバー集合写真{% else %}{{ author.name }} — group photo{% endif %}" fetchpriority="high" />
+    <img src="{{ author.avatar | prepend: "/images/" | prepend: base_path }}" class="author__avatar" alt="{% if _ja %}{{ author.name_ja | default: author.name }}のメンバー集合写真{% else %}{{ author.name }} — group photo{% endif %}" width="1600" height="900" fetchpriority="high" decoding="async" />
   </div>
 
   <div class="author__content">

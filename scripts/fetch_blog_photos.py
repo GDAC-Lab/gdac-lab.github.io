@@ -86,7 +86,9 @@ def main() -> int:
     except Exception:  # pragma: no cover
         Image = None
 
-    manifest = []
+    from concurrent.futures import ThreadPoolExecutor
+
+    tasks = []
     posts = []
     for pi, e in enumerate(entries, 1):
         title = html.unescape(e.get("title", {}).get("$t", "")).strip()
@@ -110,29 +112,36 @@ def main() -> int:
             if s.startswith("http") and s not in srcs:
                 srcs.append(s)
         for ii, s in enumerate(srcs, 1):
-            name = f"p{pi:02d}-{ii:02d}.jpg"
+            tasks.append((pi, ii, date, title, url, caps.get(s, ""), s))
+
+    def _download_one(task: tuple) -> dict | None:
+        pi, ii, date, title, url, caption, s = task
+        name = f"p{pi:02d}-{ii:02d}.jpg"
+        try:
+            data = get(sized(s, args.size))
+        except Exception as exc:
+            print(f"skip {name}: {exc}", file=sys.stderr)
+            return None
+        w = h = None
+        if Image is not None:
             try:
-                data = get(sized(s, args.size))
+                im = Image.open(BytesIO(data))
+                im = im.convert("RGB")
+                w, h = im.size
+                buf = BytesIO()
+                im.save(buf, "JPEG", quality=88, optimize=True)
+                data = buf.getvalue()
             except Exception as exc:
-                print(f"skip {name}: {exc}", file=sys.stderr)
-                continue
-            w = h = None
-            if Image is not None:
-                try:
-                    im = Image.open(BytesIO(data))
-                    im = im.convert("RGB")
-                    w, h = im.size
-                    buf = BytesIO()
-                    im.save(buf, "JPEG", quality=88, optimize=True)
-                    data = buf.getvalue()
-                except Exception as exc:
-                    print(f"{name}: not decodable ({exc}); keeping bytes", file=sys.stderr)
-            (out / name).write_bytes(data)
-            manifest.append({
-                "file": name, "post": pi, "date": date, "title": title, "post_url": url,
-                "caption": caps.get(s, ""), "source": s, "width": w, "height": h, "bytes": len(data),
-            })
-            print(f"{name}  {date}  {w}x{h}  {len(data)//1024} KB  {title[:40]}", file=sys.stderr)
+                print(f"{name}: not decodable ({exc}); keeping bytes", file=sys.stderr)
+        (out / name).write_bytes(data)
+        print(f"{name}  {date}  {w}x{h}  {len(data)//1024} KB  {title[:40]}", file=sys.stderr)
+        return {
+            "file": name, "post": pi, "date": date, "title": title, "post_url": url,
+            "caption": caption, "source": s, "width": w, "height": h, "bytes": len(data),
+        }
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        manifest = [item for item in pool.map(_download_one, tasks) if item is not None]
 
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "posts.json").write_text(json.dumps(posts, ensure_ascii=False, indent=1), encoding="utf-8")

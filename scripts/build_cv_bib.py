@@ -245,34 +245,53 @@ def read_entries(text: str) -> dict[str, str]:
 
 def build(items: list[dict], previous: dict[str, str]) -> tuple[dict[str, list[str]], list[str]]:
     """The entries of each file, newest first, and notes on anything off."""
+    from concurrent.futures import ThreadPoolExecutor
+
     rows = []
     for item in items:
         section = section_for(item)
         if section:
             date = rm.normalize_date(item.get("publication_date")) or "0000-00-00"
             rm_id = str(item.get("rm:id") or "").strip()
-            rows.append((date, rm_id.zfill(12), section, rm_id, item))
+            rows.append((date, rm_id.zfill(12), section, rm_id, item, doi_of(item)))
     rows.sort(key=lambda r: (r[0], r[1]), reverse=True)
+
+    # Fetch Crossref records concurrently (polite bounded concurrency) while
+    # preserving deterministic newest-first order when assembling entries.
+    fetch_fn = crossref_fetch
+    dois_to_fetch = list(dict.fromkeys(r[5] for r in rows if r[5]))
+    fetched: dict[str, tuple[dict | None, Exception | None]] = {}
+
+    def _lookup(doi: str) -> tuple[str, dict | None, Exception | None]:
+        try:
+            return doi, fetch_fn(doi), None
+        except Exception as exc:  # network, rate limit, malformed response
+            return doi, None, exc
+
+    if len(dois_to_fetch) > 1:
+        with ThreadPoolExecutor(max_workers=min(4, len(dois_to_fetch))) as pool:
+            for doi, msg, exc in pool.map(_lookup, dois_to_fetch):
+                fetched[doi] = (msg, exc)
+    elif len(dois_to_fetch) == 1:
+        doi, msg, exc = _lookup(dois_to_fetch[0])
+        fetched[doi] = (msg, exc)
 
     sections: dict[str, list[str]] = {name: [] for name in SECTIONS}
     notes: list[str] = []
-    for date, _, section, rm_id, item in rows:
+    for date, _, section, rm_id, item, doi in rows:
         kind = SECTIONS[section][0]
         key = f"rm{rm_id}"
-        doi = doi_of(item)
         msg = None
         if doi:
-            try:
-                msg = crossref_fetch(doi)
-            except Exception as exc:  # network, rate limit, malformed response
+            msg, exc = fetched[doi]
+            if exc is not None:
                 if key in previous:
                     sections[section].append(previous[key])
                     notes.append(f"{key}: Crossref {type(exc).__name__}: {exc} — kept the previous entry")
                     continue
                 notes.append(f"{key}: Crossref {type(exc).__name__}: {exc} — written from researchmap")
-            else:
-                if msg is None:
-                    notes.append(f"{key}: Crossref does not hold {doi} — written from researchmap")
+            elif msg is None:
+                notes.append(f"{key}: Crossref does not hold {doi} — written from researchmap")
         if msg:
             fields = fields_from_crossref(msg, kind, doi, date[:4])
         else:

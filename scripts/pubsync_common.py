@@ -16,6 +16,7 @@ never carried the contact address.
 from __future__ import annotations
 
 import datetime
+import gzip
 import html
 import http.client
 import json
@@ -107,13 +108,23 @@ def http_get(
     last problem in one line rather than a traceback.
     """
     req = urllib.request.Request(
-        url, headers={"User-Agent": user_agent(), "Accept": accept}
+        url,
+        headers={
+            "User-Agent": user_agent(),
+            "Accept": accept,
+            "Accept-Encoding": "gzip",
+        },
     )
     for attempt in range(1, RETRY_ATTEMPTS + 1):
         wait_hint: float | None = None
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                return resp.read()
+                data = resp.read()
+                headers = getattr(resp, "headers", None)
+                encoding = (headers.get("Content-Encoding") or "").lower() if headers else ""
+                if "gzip" in encoding:
+                    data = gzip.decompress(data)
+                return data
         except urllib.error.HTTPError as exc:
             if exc.code not in TRANSIENT_HTTP:
                 raise

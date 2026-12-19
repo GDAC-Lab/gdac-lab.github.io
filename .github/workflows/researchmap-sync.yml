@@ -41,6 +41,9 @@ jobs:
       # Puts the requests in Crossref's and DataCite's polite pools. Set under
       # Settings → Secrets and variables → Actions → Variables.
       CROSSREF_CONTACT_EMAIL: ${{ vars.CROSSREF_CONTACT_EMAIL }}
+      # Share the published_papers snapshot across the three sync scripts so
+      # researchmap is fetched once instead of three times per run.
+      RESEARCHMAP_CACHE_DIR: ${{ runner.temp }}/researchmap-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v5

@@ -28,6 +28,8 @@ Design notes
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 import urllib.error
 from pathlib import Path
@@ -192,9 +194,28 @@ def fetch_page(url: str) -> object:
         raise SyncAbort(f"researchmap API returned HTTP {exc.code} for {url}") from exc
 
 
+def _cache_path(slug: str, achievement: str) -> Path | None:
+    cache_dir = (os.environ.get("RESEARCHMAP_CACHE_DIR") or "").strip()
+    if not cache_dir:
+        return None
+    safe_slug = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in slug)
+    safe_ach = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in achievement)
+    return Path(cache_dir) / f"{safe_slug}_{safe_ach}.json"
+
+
 def fetch_items(slug: str, achievement: str = "published_papers") -> list[dict]:
     """Page through one of the researchmap achievement lists (published_papers
     by default; the preprint sync reads misc) until every record is retrieved."""
+    cache_file = _cache_path(slug, achievement)
+    if cache_file and cache_file.is_file():
+        try:
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            if isinstance(cached, list):
+                log(f"[researchmap] loaded {len(cached)} {achievement} record(s) from cache")
+                return cached
+        except (OSError, json.JSONDecodeError):
+            pass
+
     collected: list[dict] = []
     seen_ids: set[str] = set()
     total_reported: int | None = None
@@ -245,6 +266,13 @@ def fetch_items(slug: str, achievement: str = "published_papers") -> list[dict]:
 
     log(f"[researchmap] fetched {len(collected)} {achievement} record(s)"
         + (f" (API total: {total_reported})" if total_reported is not None else ""))
+
+    if cache_file:
+        try:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(json.dumps(collected, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     return collected
 
 
