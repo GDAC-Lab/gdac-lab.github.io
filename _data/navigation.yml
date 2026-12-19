@@ -21,10 +21,10 @@ main:
       - title: "Overview"
         title_ja: "研究の概要"
         url: /research/
-      - title: "Simulator"
+      - title: "Drone simulator"
         title_ja: "ドローンシミュレータ"
         url: /simulator/
-      - title: "Attitude control with a keep-out direction"
+      - title: "Satellite attitude demo"
         title_ja: "衛星姿勢制御デモ"
         url: /sun-safe-slew/
 

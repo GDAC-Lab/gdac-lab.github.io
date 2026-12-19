@@ -14,7 +14,7 @@ lang_ref: research
 
 Operating a robot or a satellite as intended requires control over which direction the vehicle points. At the same time, every real machine carries limits that must be respected.
 
-- The force a motor can produce has an **upper bound**.
+- The force or torque a motor can produce has an **upper bound**.
 - A telescope on a satellite must not be pointed toward the Sun.
 - A vehicle running while pressed against a wall can take only a restricted set of attitudes.
 
@@ -30,19 +30,19 @@ The principal applications are **satellites** and **drones**.
 
 The position of an object can be expressed by three numbers, x, y, and z. Representing its **orientation** is less straightforward.
 
-Aircraft attitude is commonly described by three angles (pitch, roll, and yaw), known as **Euler angles**. This representation has a weakness: at certain attitudes the computation breaks down, a phenomenon known as gimbal lock in aviation and computer graphics.
+Aircraft attitude is commonly described by three angles (pitch, roll, and yaw), known as **Euler angles**. This representation has a weakness: at certain attitudes a degree of freedom is lost and the computation breaks down, a phenomenon known as gimbal lock in aviation and computer graphics.
 
-Rather than decomposing orientation into three angles, we use a mathematical framework that treats rotation itself directly: the set of rotation matrices, written SO(3). Because this formulation has no singularities arising from how attitude is represented, the computation does not break down at any attitude.
+Rather than decomposing orientation into three angles, we use a mathematical framework that treats rotation itself directly: the set of 3D rotation matrices (the special orthogonal group SO(3)). Because this formulation has no singularities arising from how attitude is represented, the computation does not break down at any attitude.
 
 #### Guaranteeing constraints under limited computation
 
 A quick way to handle constraints is to bolt on rules of thumb, such as slowing down when a dangerous state is near. Such rules, however, give no **guarantee** that the constraints hold in every situation.
 
-We work with the **Explicit Reference Governor (ERG)** and **control barrier functions (CBFs)**. Neither replaces the existing controller; both are added around it. The ERG modifies the **reference** given to the controller, and a CBF-based safety filter modifies the **command** the controller issues, keeping each within what the constraints allow. Because the modification rule is constructed mathematically, constraint satisfaction can be guaranteed in theory.
+We work with the **Explicit Reference Governor (ERG)** and **control barrier functions (CBFs)**. Neither replaces the existing controller; both are added around it. The ERG modifies the **reference** given to the controller, and a CBF-based safety filter modifies the **control input (command)** the controller issues, keeping each within what the constraints allow. Because the modification rule is constructed mathematically, constraint satisfaction can be guaranteed in theory.
 
 A second property is equally important: the computation is light.
 
-Model predictive control, the representative approach to constrained control, predicts future motion and solves an optimization problem at every time step, which is a heavy load for hardware with limited computational capacity. The ERG instead updates the reference by evaluating expressions derived in advance, with no optimization to solve during operation, and a CBF-based safety filter can be computed in closed form for a single constraint, and otherwise requires only a small quadratic program. Both therefore fit on small computers.
+Model predictive control, the representative approach to constrained control, predicts future motion and solves an optimization problem at every time step, which is a heavy load for hardware with limited computational capacity. The ERG instead updates the reference by evaluating expressions derived in advance, with no optimization to solve during operation, and a CBF-based safety filter can be computed in closed form without solving an optimization problem for a single constraint, and otherwise requires only a small quadratic program. Both therefore fit on small computers.
 
 **Selected results**
 
@@ -62,8 +62,8 @@ Furthermore, an on-board computer must meet launch-mass and on-board power limit
 The computationally light methods described above are effective in precisely this setting. We are currently working toward a framework in which several small satellites reorient cooperatively.
 
 <figure class="media-figure">
-  <img src="{{ base_path }}/images/research/sun-safe-slew.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The scene viewed from the Sun. The 25-degree keep-out cone around the Sun appears as an orange circle with the satellite at its centre. The red shortest path between two science targets runs through the circle; a second path bulges well outside it.">
-  <figcaption>A 95&deg; retargeting slew with the Sun almost exactly in the way, <strong>seen from the Sun</strong>. From that direction the 25&deg; keep-out cone appears as the orange circle, and pointing anywhere inside it violates the constraint. The lower marker is the science target the satellite starts from and the upper one is where it has to get to: the red shortest path runs through the circle, the teal one stays outside it. The animation runs in your browser on the <a href="{{ base_path }}/sun-safe-slew/">Attitude control with a keep-out direction</a> page.</figcaption>
+  <img src="{{ base_path }}/images/research/sun-safe-slew.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="The scene viewed from the Sun. The 25-degree keep-out cone around the Sun appears as an orange circle with the satellite at its center. The red shortest path between two science targets runs through the circle; a second path bulges well outside it.">
+  <figcaption>A 95&deg; retargeting slew with the Sun almost exactly in the way, <strong>seen from the Sun</strong>. From that direction the 25&deg; keep-out cone appears as the orange circle, and pointing anywhere inside it violates the constraint. The lower marker is the science target the satellite starts from and the upper one is where it has to get to: the red shortest path runs through the circle, the teal one stays outside it. The animation runs in your browser on the <a href="{{ base_path }}/sun-safe-slew/">Satellite attitude demo</a> page.</figcaption>
 </figure>
 
 > **JSPS KAKENHI, Grant-in-Aid for Scientific Research (B)** (FY2026–2029, 26K00967)
@@ -95,7 +95,7 @@ We therefore study **drones equipped with wheels**: the vehicle presses itself a
     <source src="{{ base_path }}/images/research/wall-demo.mp4" type="video/mp4">
     <source src="{{ base_path }}/images/research/wall-demo.webm" type="video/webm">
   </video>
-  <figcaption>Wall running in the simulator the lab develops and publishes. Left, a three-quarter view; right, the same run seen from the side: approach, contact, climb, hold, and descent. The green sphere is the reference position, and the arrows at the wheel–wall interface are the contact forces. An interactive version runs in your browser on the <a href="{{ base_path }}/simulator/">Simulator</a> page.</figcaption>
+  <figcaption>Wall running in the simulator the lab develops and publishes. Left, a three-quarter view; right, the same run seen from the side: approach, contact, climb, hold, and descent. The green sphere is the reference position, and the arrows at the wheel–wall interface are the contact forces. An interactive version runs in your browser on the <a href="{{ base_path }}/simulator/">Drone simulator</a> page.</figcaption>
 </figure>
 
 From a control standpoint, this vehicle presents the following difficulties.

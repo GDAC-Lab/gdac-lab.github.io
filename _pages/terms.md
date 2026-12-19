@@ -24,8 +24,8 @@ collects nothing from you. **It uses no analytics, no advertising and no cookies
 page serves its fonts, styles, scripts and images from this site itself, so simply reading
 one sends no request to any other company's server.
 
-The [Simulator]({{ base_path }}/simulator/) solves its physics in your own browser, and the
-[Attitude control with a keep-out direction]({{ base_path }}/sun-safe-slew/) page plays back a
+The [Drone simulator]({{ base_path }}/simulator/) solves its physics in your own browser, and the
+[Satellite attitude demo]({{ base_path }}/sun-safe-slew/) page plays back a
 trajectory computed in advance. No result, no interaction and no measurement of your device
 leaves your browser.
 
@@ -66,9 +66,9 @@ Font License 1.1), and its tab icon is the "academic" icon of
 [OOjs UI](https://www.mediawiki.org/wiki/OOUI) (© OOjs UI Team and other contributors, MIT
 License).
 
-The [Simulator]({{ base_path }}/simulator/) page uses [MuJoCo](https://mujoco.org/)
+The [Drone simulator]({{ base_path }}/simulator/) page uses [MuJoCo](https://mujoco.org/)
 (© Google DeepMind, Apache License 2.0) and [three.js](https://threejs.org/) (MIT License).
-The [Attitude control with a keep-out direction]({{ base_path }}/sun-safe-slew/) page uses
+The [Satellite attitude demo]({{ base_path }}/sun-safe-slew/) page uses
 three.js, the [Chakra Petch](https://fonts.google.com/specimen/Chakra+Petch)
 (© 2018 The Chakra Petch Project Authors) and
 [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono) (© 2017 IBM Corp.)
