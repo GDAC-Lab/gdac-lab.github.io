@@ -11,9 +11,18 @@
 #     (佐野君); ，。 punctuation. Students are named the way the lab speaks of them,
 #     not the way a press release would.
 items:
+  - date: "2026-12-18"
+    body_en: "A paper by Keigo, a former student, has been published online in Advanced Robotics."
+    body_ja: "修了生の森君の論文が Advanced Robotics にオンライン掲載されました。"
+    link: "https://doi.org/10.1080/01691864.2026.2775741"
+    link_label_en: "Publisher page"
+    link_label_ja: "出版社のページ"
   - date: "2026-11-15"
     body_en: "A paper by Keigo, a former student, has been accepted to Advanced Robotics."
     body_ja: "修了生の森君の論文が Advanced Robotics に採択されました。"
+  - date: "2026-11-10"
+    body_en: "Takahiro Sasaki of JAXA presented joint work with Prof. Nakano, \"Control Barrier Function-Based Collision Avoidance for Spacecraft Rendezvous with Passive Safety Constraints,\" at the 70th Space Sciences and Technology Conference."
+    body_ja: "JAXA の佐々木 貴広氏が第70回宇宙科学技術連合講演会で，仲野との共同研究「将来ドリフト軌道制約を組み込んだ制御バリア関数に基づく宇宙機衝突回避制御」を発表しました。"
   - date: "2026-11-07"
     body_en: "Eita and Itsuki gave talks at the 69th Japan Joint Automatic Control Conference."
     body_ja: "杉山君と浅田君が第69回自動制御連合講演会で発表しました。"
