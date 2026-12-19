@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- the page that frames this one is the one to index -->
 <meta name="robots" content="noindex">
-<title data-i18n="title">Sun-Safe Slew</title>
+<title data-i18n="title">Satellite Attitude Demo</title>
 <style>
   /* Chakra Petch (c) 2018 The Chakra Petch Project Authors, SIL OFL 1.1.
      IBM Plex Mono (c) 2017 IBM Corp., SIL OFL 1.1.
@@ -210,7 +210,7 @@
       <div class="sub" data-i18n="sub">
         This telescope has to swing 95&deg; to its next target, and the Sun sits almost
         exactly on the way &mdash; looking within 25&deg; of it would ruin the optics.
-        <span class="more">The controller finds its own way around that no-look zone,
+        <span class="more">The controller finds its own way around that keep-out zone,
         without ever asking the reaction wheels for more torque than they have.</span>
       </div>
     </div>
@@ -234,14 +234,14 @@
           is telling it to look, a few degrees ahead</span></li>
         <li style="color:var(--violate)"><i class="swatch"></i><span data-i18n="leg3">The shortest path,
           drawn in full from the start &mdash; straight through the Sun</span></li>
-        <li style="color:var(--sun)"><i class="swatch"></i><span data-i18n="leg4">The 25&deg; no-look zone
+        <li style="color:var(--sun)"><i class="swatch"></i><span data-i18n="leg4">The 25&deg; keep-out zone
           around the Sun</span></li>
         <li style="color:var(--boresight)"><i class="swatch" style="opacity:.45"></i><span data-i18n="leg5">The
           wedge: the angle between the two, right now</span></li>
       </ul>
       <p class="note" data-i18n="leg_note">Idealized: rigid body, no environmental torques, no
       wheel-momentum management, one keep-out cone. The torque bound is
-      worst-case over the safe level set, so the realized torque sits well
+      estimated as an upper bound over the safe level set, so the realized torque sits well
       inside it.</p>
     </div>
     </div>
@@ -267,7 +267,7 @@
       </div>
       <div class="spacer"></div>
       <button id="tgl-base" aria-pressed="true" data-i18n="tgl_base">Shortest path</button>
-      <button id="tgl-cone" aria-pressed="true" data-i18n="tgl_cone">No-look zone</button>
+      <button id="tgl-cone" aria-pressed="true" data-i18n="tgl_cone">Keep-out zone</button>
       <button id="tgl-earth" aria-pressed="true" data-i18n="tgl_earth">Earth</button>
       <div class="hint" data-i18n="hint" data-i18n-framed="hint_framed">Drag &middot; scroll to zoom</div>
     </div>
@@ -1210,7 +1210,7 @@ function start(D, objText){
   (function coneLabel(){
     var ax = new THREE.Vector3().crossVectors(SUN, CAM_UP).normalize();
     var rim = SUN.clone().applyAxisAngle(ax, KEEPOUT);
-    var l = makeLabel(TR("lbl_cone", "NO-LOOK ZONE  ") + S.keepout_deg + String.fromCharCode(176),
+    var l = makeLabel(TR("lbl_cone", "KEEP-OUT ZONE  ") + S.keepout_deg + String.fromCharCode(176),
                       C.sun, 0.34);
     l.position.copy(rim).multiplyScalar(SPH * 1.09);
     scene.add(l);
@@ -1473,7 +1473,7 @@ function start(D, objText){
                         sampleAt(E.ref_rate, p).toFixed(3)+"\u00b0/s";
     vMom.textContent = sampleAt(E.momentum, p).toFixed(3)+" N\u00b7m\u00b7s";
 
-    var ph = sunA < 36 ? TR("phase_slide", "Sliding around the no-look zone")
+    var ph = sunA < 36 ? TR("phase_slide", "Bypassing the keep-out zone")
            : err > 40 ? TR("phase_turn",  "Turning away from target A")
            : err > 1  ? TR("phase_close", "Closing on target B")
            :            TR("phase_lock",  "Locked on target B");
